@@ -12,7 +12,12 @@ Q("Math","Percentages","A $40 shirt is discounted 15%. What is the sale price?",
 Q("Math","Percentages","A price of 80 rises 25%. What is the new price?",["85","100","105","120"],1,"80 × 1.25 = 100."),
 Q("ELA","Grammar","The samples ___ stored at −20 °C.",["was","is","were","has been"],2,"“Samples” is plural."),
 Q("ELA","Transitions","Maya practiced daily; ___, her speed improved.",["however","consequently","for instance","instead"],1,"The second clause is a result."),
-Q("ELA","Vocabulary","The report was ___: it covered every detail.",["vague","thorough","hasty","hostile"],1,"Covering every detail means thorough.")];
+Q("ELA","Vocabulary","The report was ___: it covered every detail.",["vague","thorough","hasty","hostile"],1,"Covering every detail means thorough."),
+Q("Math","Algebra","If 2(x − 3) = 10, what is x?",["2","5","8","13"],2,"x − 3 = 5, so x = 8."),
+Q("Math","Percentages","What is 30% of 90?",["3","27","30","60"],1,"0.30 × 90 = 27."),
+Q("ELA","Grammar","Each of the players ___ a uniform.",["have","has","are having","were having"],1,"“Each” is singular."),
+Q("ELA","Transitions","The trail is short; ___, it is very steep.",["therefore","however","for example","similarly"],1,"The two ideas contrast."),
+Q("ELA","Vocabulary","Her ___ notes were only two lines long.",["concise","lengthy","ornate","endless"],0,"Concise means brief.")];
 // [claimed rule, left side, right side]
 const RULES=[
 ["√(a² + b²) = a + b",(a,b)=>Math.sqrt(a*a+b*b),(a,b)=>a+b],
