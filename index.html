@@ -3,69 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SAT mock test prototype</title>
+<title>SATFY AI: SAT practice</title>
 <style>
-:root{--bg:#fff;--ink:#17202e;--line:#c9d1de;--accent:#2746b0;--soft:#e9eefb;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#141a24;--ink:#e8ecf4;--line:#3a465a;--accent:#94adff;--soft:#222d45;color-scheme:dark}}
-body{font:18px/1.55 Georgia,serif;background:var(--bg);color:var(--ink);max-width:42rem;margin:auto;padding:1rem}
-header{display:flex;justify-content:space-between;gap:1rem;border-bottom:2px solid var(--ink);padding-bottom:.5rem}
-button,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.5rem .8rem}
+:root{--bg:#f3f5fb;--card:#fff;--ink:#151b33;--mute:#59627d;--line:#dde1ee;--accent:#4338ca;--on:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1324;--card:#181e35;--ink:#eceefa;--mute:#a7aec8;--line:#2e3656;--accent:#a5a0ff;--on:#14123a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
+aside{width:13rem;padding:1.2rem .8rem;background:var(--card);border-right:1px solid var(--line)}
+aside b{font-size:1.3rem;display:block;margin:0 .6rem 1rem}
+aside a{display:block;padding:.55rem .6rem;border-radius:8px;color:var(--mute);text-decoration:none}
+aside a.on{background:var(--accent);color:var(--on)}
+main{flex:1;max-width:56rem;padding:1.5rem;margin:auto;align-self:flex-start}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1rem;margin-bottom:1rem}
+.grid .card{margin:0}
+h1{margin:0 0 1rem}h3{margin:0 0 .4rem}
+.big{font-size:2rem;font-weight:700}
+button,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.55rem .9rem;max-width:100%}
 button{cursor:pointer}
-.choice{display:block;width:100%;text-align:left;margin:.5rem 0}
-.on{border-color:var(--accent);background:var(--soft);box-shadow:inset 0 0 0 1px var(--accent)}
-nav{display:flex;flex-wrap:wrap;gap:.4rem;margin:1.5rem 0}
-.q{white-space:pre-line}
+.primary,.sel{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.choice{display:block;width:100%;text-align:left;margin:.4rem 0}
+progress{width:100%;accent-color:var(--accent)}
+footer{color:var(--mute);font-size:.8rem;margin-top:2rem}
+body.testing aside{display:none}
+@media(max-width:700px){body{display:block}aside{width:auto;display:flex;overflow-x:auto;padding:.5rem;border-bottom:1px solid var(--line)}aside b{margin:.4rem}aside a{white-space:nowrap}}
 </style>
 </head>
 <body>
-<main id="app"></main>
+<aside></aside>
+<main></main>
 <script src="questions.js"></script>
 <script>
-const app = document.getElementById('app');
-let m = 0, i = 0, end = 0, timer;
-const answers = MODULES.map(x => []), marked = new Set();
+const $=s=>document.querySelector(s), app=$('main');
+const PAGES={dashboard:'Dashboard',learn:'Learn',practice:'Practice',math:'Math Rulebreaker Lab',ela:'ELA Strategy Lab',mock:'Mock Tests',analytics:'Analytics'};
+let store={goal:20,topics:{},done:[],tests:[],ela:{}}, timer;
+try{Object.assign(store,JSON.parse(localStorage.getItem('satfy')))}catch(e){}
+const save=()=>{try{localStorage.setItem('satfy',JSON.stringify(store))}catch(e){}};
+const card=h=>`<div class="card">${h}</div>`;
+const totals=()=>Object.values(store.topics).reduce((a,t)=>[a[0]+t[0],a[1]+t[1]],[0,0]);
+const pct=(r,n)=>n?Math.round(100*r/n)+'%':'No data';
+function record(q,ok){const t=store.topics[q.t]||=[0,0];t[0]+=ok;t[1]++;save()}
+function page(title,html){app.innerHTML=`<h1>${title}</h1>${html}<footer>Independent practice tool. Not affiliated with or endorsed by College Board.</footer>`}
+const on=(sel,fn)=>app.querySelectorAll(sel).forEach(el=>el.onclick=()=>fn(el));
 
-function intro(){
-  app.innerHTML = `<h1>SAT mock test</h1><p>Module ${m+1} of ${MODULES.length}: ${MODULES[m].name}. ${MODULES[m].minutes} minutes.</p><button id="go">Start module</button>`;
-  go.onclick = () => { i = 0; end = Date.now() + MODULES[m].minutes*60000; show(); timer = setInterval(tick, 500); };
-}
-function tick(){
-  const s = Math.max(0, Math.ceil((end - Date.now())/1000));
-  const el = document.getElementById('clock');
-  if (el) el.textContent = Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
-  if (!s) finish();
-}
-function show(){
-  const mod = MODULES[m], q = mod.questions[i], a = answers[m][i], key = m+'-'+i;
-  app.innerHTML = `<header><span>${mod.name}</span><strong id="clock"></strong></header>
-  <p class="q">${i+1}. ${q.q}</p>
-  ${q.choices ? q.choices.map((c,n)=>`<button class="choice ${a===n?'on':''}" data-c="${n}">${'ABCD'[n]}. ${c}</button>`).join('') : '<input id="typed" aria-label="Your answer" placeholder="Your answer">'}
-  <nav>${mod.questions.map((_,n)=>`<button data-n="${n}" class="${n===i?'on':''}">${n+1}${answers[m][n]!==undefined?' ✓':''}${marked.has(m+'-'+n)?' ★':''}</button>`).join('')}</nav>
-  <button id="mark">${marked.has(key)?'Unmark':'Mark for review'}</button> <button id="done">Finish module</button>`;
-  app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { answers[m][i] = +b.dataset.c; show(); });
-  app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { i = +b.dataset.n; show(); });
-  const t = document.getElementById('typed');
-  if (t) { t.value = a ?? ''; t.oninput = () => answers[m][i] = t.value.trim() || undefined; }
-  mark.onclick = () => { marked.has(key) ? marked.delete(key) : marked.add(key); show(); };
-  done.onclick = finish;
-  tick();
-}
-function finish(){
+// One runner for quizzes and timed tests
+function run(title,qs,minutes,finished){
+  let i=0; const ans=[], end=Date.now()+minutes*60000;
   clearInterval(timer);
-  m++;
-  m < MODULES.length ? intro() : results();
+  if(minutes){document.body.className='testing';timer=setInterval(()=>{
+    const s=Math.max(0,Math.ceil((end-Date.now())/1000)), c=$('#clock');
+    if(c)c.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+    if(!s)stop();},250)}
+  function stop(){clearInterval(timer);document.body.className='';
+    qs.forEach((q,n)=>record(q,ans[n]===q.answer?1:0));finished(ans)}
+  function show(){const q=qs[i];
+    page(title,(minutes?'<p class="big" id="clock"></p>':'')+card(`<p>Question ${i+1} of ${qs.length}</p><progress value="${i+1}" max="${qs.length}"></progress><h3>${q.q}</h3>`+
+    q.choices.map((c,n)=>`<button class="choice ${ans[i]===n?'sel':''}" data-c="${n}">${c}</button>`).join(''))+
+    `<button id="back" ${i?'':'disabled'}>Back</button> <button class="primary" id="next">${i<qs.length-1?'Next':'Finish'}</button>`);
+    on('[data-c]',b=>{ans[i]=+b.dataset.c;show()});
+    on('#back',()=>{i--;show()});
+    on('#next',()=>{if(i<qs.length-1){i++;show()}else stop()});
+  }
+  show();
 }
-function results(){
-  let right = 0, total = 0, out = '';
-  MODULES.forEach((mod,x) => mod.questions.forEach((q,n) => {
-    const a = answers[x][n], ok = String(a) === String(q.answer);
-    total++; if (ok) right++;
-    const text = v => v === undefined ? 'blank' : q.choices ? 'ABCD'[v] : String(v).replace(/</g,'&lt;');
-    out += `<p><strong>${mod.name}, question ${n+1}: ${ok?'correct':'incorrect'}</strong><br>Yours: ${text(a)}. Answer: ${text(q.answer)}. ${q.why}</p>`;
-  }));
-  app.innerHTML = `<h1>${right} of ${total} correct</h1>${out}<button onclick="location.reload()">Take it again</button>`;
-}
-intro();
+const review=(qs,ans)=>qs.map((q,n)=>card(`<h3>${ans[n]===q.answer?'✅':'❌'} ${q.q}</h3><p>Answer: ${q.choices[q.answer]}. ${q.why}</p>`)).join('');
+
+const VIEWS={
+dashboard(){const [r,n]=totals();
+  page('Dashboard',`<div class="grid">${card(`<h3>Daily goals and progress</h3><div class="big">${n} / ${store.goal}</div><progress value="${n}" max="${store.goal}"></progress><p>Questions answered toward your goal</p><input id="goal" type="number" min="1" value="${store.goal}" aria-label="Question goal"> <button id="set">Set goal</button>`)}
+  ${card(`<h3>Accuracy</h3><div class="big">${pct(r,n)}</div><a href="#practice">Practice a topic</a>`)}
+  ${card(`<h3>Lessons completed</h3><div class="big">${store.done.length} / ${LESSONS.length}</div><a href="#learn">Keep learning</a>`)}</div>`);
+  on('#set',()=>{store.goal=Math.max(1,+$('#goal').value||20);save();VIEWS.dashboard()})},
+learn(){page('Learn',['Math','ELA'].map(s=>`<h2>${s} lessons</h2><div class="grid">${LESSONS.map((l,i)=>l[0]===s?card(`<h3>${l[1]}</h3><p>${l[2]}</p><button data-l="${i}">${store.done.includes(i)?'Completed ✓':'Mark complete'}</button>`):'').join('')}</div>`).join(''));
+  on('[data-l]',b=>{const i=+b.dataset.l;if(!store.done.includes(i))store.done.push(i);save();VIEWS.learn()})},
+practice(){const topics=[...new Set(QUESTIONS.map(q=>q.t))];
+  page('Practice',`<div class="grid">${topics.map(t=>card(`<h3>${t}</h3><p>${QUESTIONS.filter(q=>q.t===t).length} questions</p><button class="primary" data-t="${t}">Start quiz</button>`)).join('')}</div>`);
+  on('[data-t]',b=>{const qs=QUESTIONS.filter(q=>q.t===b.dataset.t);run(b.dataset.t+' quiz',qs,0,a=>page('Quiz results',review(qs,a)))})},
+math(){page('Math Rulebreaker Lab',card(`<p>Pick a claimed rule, then hunt for numbers that break it.</p><p><select id="rule" style="font:inherit;max-width:100%">${RULES.map((r,i)=>`<option value="${i}">${r[0]}</option>`).join('')}</select></p>a <input id="a" type="number" value="3"> b <input id="b" type="number" value="4"> <button class="primary" id="test">Test the rule</button><p id="out" aria-live="polite"></p>`));
+  on('#test',()=>{const [,L,R]=RULES[$('#rule').value],a=+$('#a').value,b=+$('#b').value,l=L(a,b),r=R(a,b);
+    $('#out').textContent=!isFinite(l)||!isFinite(r)?'Undefined for these numbers. Try others.':`Left = ${+l.toFixed(4)}, right = ${+r.toFixed(4)}. `+(Math.abs(l-r)<1e-9?'It holds here, but one example doesn’t prove it.':'Rule broken! You found a counterexample.')})},
+ela(){const names=['Read the question first','Read the passage first'];
+  page('ELA Strategy Lab',card(`<p>Try each strategy and compare. Use new passages for a fair test once you add more.</p>${names.map((n,i)=>`<button data-s="${i}">${n}</button> <span>${store.ela[n]||''}</span><br><br>`).join('')}`));
+  on('[data-s]',b=>{const s=+b.dataset.s,t=Date.now(),P=PASSAGE,parts=[`<h3>${P.q}</h3>`,`<p>${P.text}</p>`];
+    page(names[s],card((s?parts.reverse():parts).join('')+P.choices.map((c,n)=>`<button class="choice" data-c="${n}">${c}</button>`).join('')));
+    on('[data-c]',c=>{store.ela[names[s]]=`${+c.dataset.c===P.answer?'Correct':'Incorrect'} in ${((Date.now()-t)/1000).toFixed(1)} s`;save();VIEWS.ela()})})},
+mock(){page('Mock Tests',card(`<h3>SAT simulation</h3><p>Uses real section timing with a short sample question set. Leaving or refreshing ends the test.</p><button class="primary" id="go">Start test</button>`));
+  on('#go',()=>{const half=s=>{const a=QUESTIONS.filter(q=>q.s===s),h=Math.ceil(a.length/2);return[a.slice(0,h),a.slice(h)]};
+    const mods=[...half('ELA').map((q,i)=>['Reading and Writing, module '+(i+1),q,32]),...half('Math').map((q,i)=>['Math, module '+(i+1),q,35])];
+    let m=0,all=[],got=[];
+    const next=()=>{const [name,qs,min]=mods[m];run(name,qs,min,a=>{all.push(...qs);qs.forEach((_,n)=>got.push(a[n]));
+      if(++m<mods.length){page('Module complete',card('<button class="primary" id="n">Start next module</button>'));on('#n',next)}
+      else{const r=all.filter((q,n)=>got[n]===q.answer).length;store.tests.push([new Date().toLocaleDateString(),r,all.length]);save();page(`Score: ${r} of ${all.length}`,review(all,got))}})};
+    next()})},
+analytics(){const bar=(label,r,n)=>`<p>${label}: ${pct(r,n)} (${r}/${n})</p><progress value="${r}" max="${n||1}"></progress>`;
+  page('Analytics',card('<h3>Accuracy by topic</h3>'+(Object.entries(store.topics).map(([t,v])=>bar(t,...v)).join('')||'<p>Take a quiz to see your results here.</p>'))+
+  card('<h3>Mock test history</h3>'+(store.tests.map((t,i)=>bar(`Test ${i+1}, ${t[0]}`,t[1],t[2])).join('')||'<p>Finish a mock test to track improvement.</p>')))}
+};
+function route(){clearInterval(timer);document.body.className='';
+  const p=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'dashboard';
+  $('aside').innerHTML='<b>SATFY AI</b>'+Object.entries(PAGES).map(([k,v])=>`<a href="#${k}" class="${k===p?'on':''}">${v}</a>`).join('');
+  VIEWS[p]()}
+onhashchange=route;route();
 </script>
 </body>
 </html>
