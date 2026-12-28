@@ -32,8 +32,30 @@ body.testing aside{display:none}
 <body>
 <aside></aside>
 <main></main>
-<script src="questions.js"></script>
 <script>
+// Sample content. Add your own original lessons and questions here.
+const LESSONS=[
+["Math","Linear equations","Do the same operation to both sides until x is alone. 3x + 7 = 22 → 3x = 15 → x = 5."],
+["Math","Percentages","A 15% discount keeps 85%, so multiply by 0.85. A 15% increase multiplies by 1.15."],
+["ELA","Transitions","Name the relationship between the sentences first (contrast, cause, example), then pick the word."],
+["ELA","Subject-verb agreement","Find the true subject and ignore the phrases between it and the verb."]];
+const Q=(s,t,q,c,a,w)=>({s,t,q,choices:c,answer:a,why:w});
+const QUESTIONS=[
+Q("Math","Algebra","If 3x + 7 = 22, what is x?",["3","5","7","15"],1,"3x = 15, so x = 5."),
+Q("Math","Algebra","What is the positive solution of x² − x − 12 = 0?",["3","4","6","12"],1,"(x − 4)(x + 3) = 0."),
+Q("Math","Percentages","A $40 shirt is discounted 15%. What is the sale price?",["$25","$34","$36","$46"],1,"40 × 0.85 = 34."),
+Q("Math","Percentages","A price of 80 rises 25%. What is the new price?",["85","100","105","120"],1,"80 × 1.25 = 100."),
+Q("ELA","Grammar","The samples ___ stored at −20 °C.",["was","is","were","has been"],2,"“Samples” is plural."),
+Q("ELA","Transitions","Maya practiced daily; ___, her speed improved.",["however","consequently","for instance","instead"],1,"The second clause is a result."),
+Q("ELA","Vocabulary","The report was ___: it covered every detail.",["vague","thorough","hasty","hostile"],1,"Covering every detail means thorough.")];
+// [claimed rule, left side, right side]
+const RULES=[
+["√(a² + b²) = a + b",(a,b)=>Math.sqrt(a*a+b*b),(a,b)=>a+b],
+["(a + b)² = a² + b²",(a,b)=>(a+b)**2,(a,b)=>a*a+b*b],
+["1/(a + b) = 1/a + 1/b",(a,b)=>1/(a+b),(a,b)=>1/a+1/b],
+["Up a% then down a% returns to b",(a,b)=>b*(1+a/100)*(1-a/100),(a,b)=>b]];
+const PASSAGE={text:"Urban gardens are often praised for supplying food. Yet in one city survey, most plots produced little, while gardeners reported knowing far more of their neighbors after joining.",
+q:"Which choice best states the main idea?",choices:["Urban gardens solve food shortages.","The gardens’ social value may exceed their food value.","Surveys of gardens are unreliable."],answer:1};
 const $=s=>document.querySelector(s), app=$('main');
 const PAGES={dashboard:'Dashboard',learn:'Learn',practice:'Practice',math:'Math Rulebreaker Lab',ela:'ELA Strategy Lab',mock:'Mock Tests',analytics:'Analytics'};
 let store={goal:20,topics:{},done:[],tests:[],ela:{}}, timer;
@@ -42,7 +64,9 @@ const save=()=>{try{localStorage.setItem('satfy',JSON.stringify(store))}catch(e)
 const card=h=>`<div class="card">${h}</div>`;
 const totals=()=>Object.values(store.topics).reduce((a,t)=>[a[0]+t[0],a[1]+t[1]],[0,0]);
 const pct=(r,n)=>n?Math.round(100*r/n)+'%':'No data';
-function record(q,ok){const t=store.topics[q.t]||=[0,0];t[0]+=ok;t[1]++;save()}
+const today=()=>new Date().toDateString();
+const todayCount=()=>store.day===today()?store.count:0;
+function record(q,ok){store.count=todayCount()+1;store.day=today();const t=store.topics[q.t]||=[0,0];t[0]+=ok;t[1]++;save()}
 function page(title,html){app.innerHTML=`<h1>${title}</h1>${html}<footer>Independent practice tool. Not affiliated with or endorsed by College Board.</footer>`}
 const on=(sel,fn)=>app.querySelectorAll(sel).forEach(el=>el.onclick=()=>fn(el));
 
@@ -55,11 +79,12 @@ function run(title,qs,minutes,finished){
     if(c)c.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
     if(!s)stop();},250)}
   function stop(){clearInterval(timer);document.body.className='';
-    qs.forEach((q,n)=>record(q,ans[n]===q.answer?1:0));finished(ans)}
+    qs.forEach((q,n)=>{if(minutes||ans[n]!==undefined)record(q,ans[n]===q.answer?1:0)});finished(ans)}
   function show(){const q=qs[i];
     page(title,(minutes?'<p class="big" id="clock"></p>':'')+card(`<p>Question ${i+1} of ${qs.length}</p><progress value="${i+1}" max="${qs.length}"></progress><h3>${q.q}</h3>`+
     q.choices.map((c,n)=>`<button class="choice ${ans[i]===n?'sel':''}" data-c="${n}">${c}</button>`).join(''))+
-    `<button id="back" ${i?'':'disabled'}>Back</button> <button class="primary" id="next">${i<qs.length-1?'Next':'Finish'}</button>`);
+    `<button id="back" ${i?'':'disabled'}>Back</button> <button class="primary" id="next">${i<qs.length-1?'Next':'Finish'}</button> <button id="quit">Quit</button>`);
+    on('#quit',route);
     on('[data-c]',b=>{ans[i]=+b.dataset.c;show()});
     on('#back',()=>{i--;show()});
     on('#next',()=>{if(i<qs.length-1){i++;show()}else stop()});
@@ -70,7 +95,7 @@ const review=(qs,ans)=>qs.map((q,n)=>card(`<h3>${ans[n]===q.answer?'✅':'❌'} 
 
 const VIEWS={
 dashboard(){const [r,n]=totals();
-  page('Dashboard',`<div class="grid">${card(`<h3>Daily goals and progress</h3><div class="big">${n} / ${store.goal}</div><progress value="${n}" max="${store.goal}"></progress><p>Questions answered toward your goal</p><input id="goal" type="number" min="1" value="${store.goal}" aria-label="Question goal"> <button id="set">Set goal</button>`)}
+  page('Dashboard',`<div class="grid">${card(`<h3>Daily goals and progress</h3><div class="big">${todayCount()} / ${store.goal}</div><progress value="${todayCount()}" max="${store.goal}"></progress><p>Questions answered today</p><input id="goal" type="number" min="1" value="${store.goal}" aria-label="Question goal"> <button id="set">Set goal</button>`)}
   ${card(`<h3>Accuracy</h3><div class="big">${pct(r,n)}</div><a href="#practice">Practice a topic</a>`)}
   ${card(`<h3>Lessons completed</h3><div class="big">${store.done.length} / ${LESSONS.length}</div><a href="#learn">Keep learning</a>`)}</div>`);
   on('#set',()=>{store.goal=Math.max(1,+$('#goal').value||20);save();VIEWS.dashboard()})},
@@ -81,12 +106,15 @@ practice(){const topics=[...new Set(QUESTIONS.map(q=>q.t))];
   on('[data-t]',b=>{const qs=QUESTIONS.filter(q=>q.t===b.dataset.t);run(b.dataset.t+' quiz',qs,0,a=>page('Quiz results',review(qs,a)))})},
 math(){page('Math Rulebreaker Lab',card(`<p>Pick a claimed rule, then hunt for numbers that break it.</p><p><select id="rule" style="font:inherit;max-width:100%">${RULES.map((r,i)=>`<option value="${i}">${r[0]}</option>`).join('')}</select></p>a <input id="a" type="number" value="3"> b <input id="b" type="number" value="4"> <button class="primary" id="test">Test the rule</button><p id="out" aria-live="polite"></p>`));
   on('#test',()=>{const [,L,R]=RULES[$('#rule').value],a=+$('#a').value,b=+$('#b').value,l=L(a,b),r=R(a,b);
+    if($('#a').value===''||$('#b').value===''){$('#out').textContent='Enter a number in both boxes.';return}
     $('#out').textContent=!isFinite(l)||!isFinite(r)?'Undefined for these numbers. Try others.':`Left = ${+l.toFixed(4)}, right = ${+r.toFixed(4)}. `+(Math.abs(l-r)<1e-9?'It holds here, but one example doesn’t prove it.':'Rule broken! You found a counterexample.')})},
 ela(){const names=['Read the question first','Read the passage first'];
   page('ELA Strategy Lab',card(`<p>Try each strategy and compare. Use new passages for a fair test once you add more.</p>${names.map((n,i)=>`<button data-s="${i}">${n}</button> <span>${store.ela[n]||''}</span><br><br>`).join('')}`));
   on('[data-s]',b=>{const s=+b.dataset.s,t=Date.now(),P=PASSAGE,parts=[`<h3>${P.q}</h3>`,`<p>${P.text}</p>`];
-    page(names[s],card((s?parts.reverse():parts).join('')+P.choices.map((c,n)=>`<button class="choice" data-c="${n}">${c}</button>`).join('')));
-    on('[data-c]',c=>{store.ela[names[s]]=`${+c.dataset.c===P.answer?'Correct':'Incorrect'} in ${((Date.now()-t)/1000).toFixed(1)} s`;save();VIEWS.ela()})})},
+    if(s)parts.reverse();
+    page(names[s],card(parts[0]+'<button class="primary" id="more">Continue</button>'));
+    on('#more',()=>{page(names[s],card(parts.join('')+P.choices.map((c,n)=>`<button class="choice" data-c="${n}">${c}</button>`).join('')));
+    on('[data-c]',c=>{store.ela[names[s]]=`${+c.dataset.c===P.answer?'Correct':'Incorrect'} in ${((Date.now()-t)/1000).toFixed(1)} s`;save();VIEWS.ela()})})})},
 mock(){page('Mock Tests',card(`<h3>SAT simulation</h3><p>Uses real section timing with a short sample question set. Leaving or refreshing ends the test.</p><button class="primary" id="go">Start test</button>`));
   on('#go',()=>{const half=s=>{const a=QUESTIONS.filter(q=>q.s===s),h=Math.ceil(a.length/2);return[a.slice(0,h),a.slice(h)]};
     const mods=[...half('ELA').map((q,i)=>['Reading and Writing, module '+(i+1),q,32]),...half('Math').map((q,i)=>['Math, module '+(i+1),q,35])];
@@ -103,6 +131,7 @@ function route(){clearInterval(timer);document.body.className='';
   const p=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'dashboard';
   $('aside').innerHTML='<b>SATFY AI</b>'+Object.entries(PAGES).map(([k,v])=>`<a href="#${k}" class="${k===p?'on':''}">${v}</a>`).join('');
   VIEWS[p]()}
+$('aside').onclick=e=>{if(e.target.hash&&e.target.hash===location.hash)route()};
 onhashchange=route;route();
 </script>
 </body>
